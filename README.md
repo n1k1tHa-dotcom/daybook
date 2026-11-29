@@ -47,6 +47,8 @@ Create a `.env` in the project root (never commit it — it is gitignored):
 ```bash
 DATABASE_URL=mysql://user:password@localhost:3306/daybook
 MANUS_JWT_SECRET=change-me
+# Set to true when the database requires TLS (hosted MySQL such as TiDB Cloud)
+DATABASE_SSL=false
 ```
 
 Then:
@@ -63,6 +65,7 @@ pnpm dev          # http://localhost:3000
 | `pnpm dev`       | Dev server with API, honors `PORT` (default `3000`)   |
 | `pnpm dev:static`| Vite only (frontend, no API)                          |
 | `pnpm build`     | Build the client and bundle the server into `dist/`   |
+| `pnpm build:vercel` | Build the client into `public/` for serverless hosts |
 | `pnpm start`     | Serve the production build from `dist/`               |
 | `pnpm check`     | TypeScript typecheck (`tsc --noEmit`)                 |
 | `pnpm test`      | Run the Vitest suite                                  |
@@ -77,7 +80,9 @@ client/            React app
   src/pages/       Home (the book) and 404
   src/components/  daybook pages, panels and shadcn/ui primitives
   src/lib/         daybook data model, seeded days, vibe presets
+server.ts          Vercel entry: exports the Express app
 server/            Express + tRPC entry point and routers
+  _core/main.ts    Long-running entry (dev, pnpm start, Docker)
   routers.ts       auth, user and daybook procedures
   db.ts            Drizzle queries for days, tasks, memories, elements
   _core/           env, session, cookies, storage proxy, platform helpers
@@ -85,6 +90,22 @@ shared/            types and constants shared by both sides
 drizzle/           schema + SQL migrations
 .github/workflows/ CI (typecheck, tests, build)
 ```
+
+## Deploying to Vercel
+
+The repo ships a zero-config Vercel setup: [`server.ts`](server.ts) exports the Express app (one Vercel Function on Fluid compute), [`vercel.json`](vercel.json) builds the client into `public/` and adds the SPA fallback while leaving `/api/*` to the function.
+
+1. Import the repository at [vercel.com/new](https://vercel.com/new) and keep `main` as the production branch — every later push redeploys automatically, and each pull request gets its own preview URL.
+2. Add the environment variables below (Production and Preview).
+3. Run the migrations once against the hosted database: `DATABASE_URL=... pnpm db:migrate`.
+
+| Variable           | Value                                                        |
+| ------------------ | ------------------------------------------------------------ |
+| `DATABASE_URL`     | MySQL/TiDB connection string with `?ssl={"minVersion":"TLSv1.2"}` or use `DATABASE_SSL` |
+| `DATABASE_SSL`     | `true` for TiDB Cloud Starter (TLS is mandatory on its public endpoint) |
+| `MANUS_JWT_SECRET` | Long random string used to sign session cookies              |
+
+`express.static()` is ignored on Vercel, so the client build goes to `public/` and is served by the CDN; the Express app only handles `/api/*` and any request that is not a file. `pnpm start` (self-hosting/Docker) is unaffected.
 
 ## Continuous integration
 

@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, like } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
+import mysql from "mysql2/promise";
 import {
   InsertUser,
   journalDays,
@@ -11,12 +12,44 @@ import {
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
-let _db: ReturnType<typeof drizzle> | null = null;
+// Resolved through a plain wrapper so the type matches the pool flavour used here.
+function drizzleDatabase(pool: ReturnType<typeof mysql.createPool>) {
+  return drizzle(pool);
+}
+
+type Db = ReturnType<typeof drizzleDatabase>;
+
+let _db: Db | null = null;
+let _pool: ReturnType<typeof mysql.createPool> | null = null;
+
+/**
+ * Builds a small pool instead of one connection per query. Hosted MySQL such as
+ * TiDB Cloud Starter requires TLS on its public endpoint and recommends a single
+ * connection per serverless instance, so both are configurable.
+ */
+function createPool() {
+  const uri = process.env.DATABASE_URL;
+  if (!uri) return null;
+  const enableSsl = /^(1|true|yes)$/i.test(process.env.DATABASE_SSL ?? "");
+  const limit = Number(process.env.DATABASE_POOL_SIZE || "1");
+  return mysql.createPool({
+    uri,
+    connectionLimit: Number.isInteger(limit) && limit > 0 ? limit : 1,
+    maxIdle: Number.isInteger(limit) && limit > 0 ? limit : 1,
+    idleTimeout: 60_000,
+    enableKeepAlive: true,
+    ...(enableSsl
+      ? { ssl: { minVersion: "TLSv1.2", rejectUnauthorized: true } as const }
+      : {}),
+  });
+}
 
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
-      _db = drizzle(process.env.DATABASE_URL);
+      _pool ??= createPool();
+      if (!_pool) return null;
+      _db = drizzleDatabase(_pool);
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
       _db = null;

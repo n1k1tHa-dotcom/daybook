@@ -1,17 +1,23 @@
 import "dotenv/config";
-import express from "express";
-import { createServer } from "http";
+import express, { type Express } from "express";
+import fs from "fs";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import path from "path";
 import { registerOAuthRoutes } from "./oauth";
 import { publicPlatformScript } from "./publicConfig";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
-import { serveStatic, setupVite } from "./vite";
 
-async function startServer() {
+/**
+ * Builds the Express application. Nothing here binds a port, so the same app can
+ * be served by a long-running Node process (see ./main.ts) or exported as a
+ * handler for a serverless platform (see ../../server.ts).
+ */
+export function createApp(): Express {
   const app = express();
-  const server = createServer(app);
+  // Behind Vercel/similar proxies the TLS terminator sets X-Forwarded-Proto;
+  // trusting it keeps req.secure and secure cookies correct.
+  app.set("trust proxy", 1);
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
@@ -28,20 +34,21 @@ async function startServer() {
       createContext,
     })
   );
-  // development mode uses Vite, production mode uses static files
+
+  // Development-only convenience route; production builds ship the file in public/.
   if (process.env.NODE_ENV === "development") {
     app.get("/manus-routes.json", (_req, res) => {
       res.sendFile(path.resolve(import.meta.dirname, "../../public/manus-routes.json"));
     });
-    await setupVite(app, server);
-  } else {
-    serveStatic(app);
   }
 
-  const port = Number(process.env.PORT || "3000");
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid PORT");
-  server.on("error", error => { console.error("Server failed:", error.message); process.exit(1); });
-  server.listen(port, "0.0.0.0", () => console.log(`Server listening on port ${port}`));
-}
+  // Serverless platforms serve static assets themselves, but when the built
+  // client happens to sit next to this function fall back to it so that deep
+  // links such as /journal/2026-11-29 still render the SPA instead of a 404.
+  const clientIndex = path.resolve(process.cwd(), "public", "index.html");
+  if (fs.existsSync(clientIndex)) {
+    app.get(/^\/(?!api\/).*/, (_req, res) => res.sendFile(clientIndex));
+  }
 
-startServer().catch(error => { console.error(error); process.exit(1); });
+  return app;
+}
