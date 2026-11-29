@@ -38,7 +38,7 @@ export function createApp(): Express {
   // Development-only convenience route; production builds ship the file in public/.
   if (process.env.NODE_ENV === "development") {
     app.get("/manus-routes.json", (_req, res) => {
-      res.sendFile(path.resolve(import.meta.dirname, "../../public/manus-routes.json"));
+      res.sendFile(path.resolve(import.meta.dirname, "../manus-routes.json"));
     });
   }
 
