@@ -9,8 +9,8 @@ import {
   tasks,
   tinyMoments,
   users,
-} from "../drizzle/schema";
-import { ENV } from "./_core/env";
+} from "../drizzle/schema.js";
+import { ENV } from "./_core/env.js";
 
 // Resolved through a plain wrapper so the type matches the pool flavour used here.
 function drizzleDatabase(pool: ReturnType<typeof mysql.createPool>) {

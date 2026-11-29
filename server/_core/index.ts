@@ -3,10 +3,10 @@ import express, { type Express } from "express";
 import fs from "fs";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import path from "path";
-import { registerOAuthRoutes } from "./oauth";
-import { publicPlatformScript } from "./publicConfig";
-import { appRouter } from "../routers";
-import { createContext } from "./context";
+import { registerOAuthRoutes } from "./oauth.js";
+import { publicPlatformScript } from "./publicConfig.js";
+import { appRouter } from "../routers.js";
+import { createContext } from "./context.js";
 
 /**
  * Builds the Express application. Nothing here binds a port, so the same app can

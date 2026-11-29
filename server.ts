@@ -1,5 +1,5 @@
 import express from "express";
-import { createApp } from "./server/_core/index";
+import { createApp } from "./server/_core/index.js";
 
 // Vercel's zero-config Express detector looks for a root entry (app/index/server)
 // that imports the `express` package itself, so the import above and the type

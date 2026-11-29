@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { COOKIE_NAME } from "@shared/const";
-import { getSessionCookieOptions } from "./_core/cookies";
-import { systemRouter } from "./_core/systemRouter";
-import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { getSessionCookieOptions } from "./_core/cookies.js";
+import { systemRouter } from "./_core/systemRouter.js";
+import { protectedProcedure, publicProcedure, router } from "./_core/trpc.js";
 import {
   getJournalDayBundle,
   insertJournalMemory,
@@ -11,7 +11,7 @@ import {
   listSameDateHistory,
   toggleJournalTask,
   upsertJournalDay,
-} from "./db";
+} from "./db.js";
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD dates");
 const vibeSchema = z.enum(["soft", "midnight", "cozy", "academic", "pink", "darkAcademia", "nature", "y2k"]);
